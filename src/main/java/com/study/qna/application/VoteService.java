@@ -12,6 +12,7 @@ import com.study.qna.domain.exception.VoteSelfNotAllowedException;
 import com.study.qna.infrastructure.AnswerRepository;
 import com.study.qna.infrastructure.VoteRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,7 +40,12 @@ public class VoteService {
     }
 
     VoteType type = VoteType.valueOf(request.type());
-    voteRepository.save(Vote.create(answer, userId, type));
+    try {
+      voteRepository.saveAndFlush(Vote.create(answer, userId, type));
+    } catch (DataIntegrityViolationException e) {
+      // Another request inserted the same (answer, user) vote between the check and the save.
+      throw new VoteAlreadyExistsException();
+    }
     answerRepository.updateVoteCount(answerId, type == VoteType.UPVOTE ? 1 : -1);
   }
 
